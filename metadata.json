@@ -1,0 +1,6 @@
+{
+  "name": "Rilli.com — Sindhi Heritage Store",
+  "description": "Authentic Sindhi Rilli, Sindhi Topi, Khajoor, Pure Honey, and Pure Makhan delivered across Pakistan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
