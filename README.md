@@ -1,58 +1,134 @@
-# Rilli.com — Sindhi Heritage Store
+# Rilli.com — Sindhi Heritage Store (Separated MERN Stack Architecture)
 
-Full-stack TypeScript MERN e-commerce platform selling traditional Sindhi crafts and pure desi foods across Pakistan.
+A production-oriented, strictly separated MERN Stack e-commerce platform for traditional Sindhi crafts and pure desi foods across Pakistan (**Sindhi Rilli**, **Sindhi Topi**, **Khairpur Khajoor**, **Pure Honey**, **Pure Makhan**).
 
-## Stack
-- **Frontend**: React 19, Vite, TypeScript, React Router, Tailwind CSS v4, Lucide Icons
-- **Backend**: Node.js, Express, TypeScript, Zod validation, JWT authentication, bcryptjs, Helmet, Rate Limiting
-- **Database**: MongoDB Atlas via Mongoose ODM (`server/models/schemas.ts`), with automatic persistent server-side disk fallback when `MONGODB_URI` is unset
-- **Media & Email Adapters**: Cloudinary image upload adapter (`CLOUDINARY_*`) and Nodemailer SMTP adapter (`SMTP_*`)
-- **Payments**: Cash on Delivery, Manual Bank Transfer (IBFT/Raast with receipt upload & admin verification), and configurable Safepay / PayFast Pakistan gateway adapter with HMAC webhook verification & Sandbox Mode
+Frontend and backend run as **two completely independent applications**:
 
-## Local Development
-1. Install dependencies:
+- **`frontend/`**: React 19 + TypeScript + Vite + Tailwind CSS + React Router + **Axios** (default port `5173`)
+- **`backend/`**: Node.js + Express.js + TypeScript + **MongoDB Atlas (Mongoose)** + JWT + bcryptjs + Zod + Helmet + CORS + Rate Limiting + Multer + Cloudinary + Nodemailer (default port `5000`)
+
+---
+
+## Project Folder Structure
+
+```text
+rilli.com/
+├── frontend/
+│   ├── src/
+│   │   ├── assets/images/        # Product & heritage photography
+│   │   ├── components/           # Navbar, Footer, CartDrawer, CommonUI
+│   │   ├── context/              # StoreContext (auth, cart, wishlist, settings)
+│   │   ├── pages/                # Storefront + Admin Dashboard pages
+│   │   ├── services/api.ts       # Axios HTTP client using VITE_API_URL
+│   │   ├── types/                # Frontend TypeScript interfaces
+│   │   ├── App.tsx
+│   │   ├── index.css
+│   │   └── main.tsx
+│   ├── public/
+│   ├── index.html
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── vite.config.ts
+│   └── .env.example              # VITE_API_URL=http://localhost:5000/api
+│
+├── backend/
+│   ├── src/
+│   │   ├── config/
+│   │   │   ├── db.ts             # MongoDB Atlas Mongoose connection & seeder
+│   │   │   └── env.ts            # Environment variable configuration
+│   │   ├── controllers/          # Route controllers (14 resource modules)
+│   │   ├── models/               # Mongoose schemas (User, Product, Category, Order, Cart, Coupon, Address, Wishlist, Inventory, SiteSettings, Payment, Review, AdminActivityLog)
+│   │   ├── routes/               # Express REST API routers
+│   │   ├── middleware/           # auth, dbGuard, validate, errorHandler
+│   │   ├── services/             # emailService, uploadService, paymentGateway, pricingService, auditService
+│   │   ├── utils/                # helpers & doc mappers
+│   │   ├── types/                # Backend domain types
+│   │   └── server.ts             # Standalone Express API entrypoint (port 5000)
+│   ├── package.json
+│   ├── tsconfig.json
+│   └── .env.example              # PORT, MONGODB_URI, JWT_SECRET, CLIENT_URL, etc.
+│
+└── README.md
+```
+
+---
+
+## Local Development Setup
+
+### 1. Configure MongoDB Atlas & Backend (`http://localhost:5000`)
+
+1. Create a free cluster on [MongoDB Atlas](https://www.mongodb.com/atlas), add a database user, allow your IP (`0.0.0.0/0` for development/Render), and copy your connection string.
+2. Create `backend/.env` from `backend/.env.example`:
    ```bash
-   npm install
+   cp backend/.env.example backend/.env
    ```
-2. Copy `.env.example` to `.env` and fill in your values (never commit `.env`):
-   - `MONGODB_URI`: MongoDB Atlas connection string (leave blank for local server disk storage)
-   - `ADMIN_PASSCODE`: Optional server-managed admin passcode (or claim the first-run admin account via `/login`)
-   - `CLOUDINARY_*`: Optional Cloudinary credentials for media hosting
-   - `SAFEPAY_*` / `PAYFAST_*`: Optional merchant gateway credentials (runs in Sandbox Mode when unset)
-   - `SMTP_*`: Optional SMTP credentials for transactional order & password reset emails
-3. Start development server on port 3000:
+3. Set `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL=http://localhost:5173`, and optional `ADMIN_PASSCODE`, Cloudinary, SMTP, and payment credentials in `backend/.env`.
+4. Install and start the backend API server:
    ```bash
+   cd backend
+   npm install
+   npm run dev
+   ```
+   On first connection to an empty MongoDB database, the backend automatically seeds the 5 heritage categories, 7 Sindhi products, 2 active coupons (`SINDH10`, `HERITAGE250`), 5 verified customer reviews, and initial `SiteSettings`.
+
+### 2. Configure & Start Frontend (`http://localhost:5173`)
+
+1. Create `frontend/.env` from `frontend/.env.example`:
+   ```bash
+   cp frontend/.env.example frontend/.env
+   ```
+   Ensure `VITE_API_URL=http://localhost:5000/api`.
+2. Install and start the Vite frontend:
+   ```bash
+   cd frontend
+   npm install
    npm run dev
    ```
 
-## MongoDB Atlas Setup
-1. Create a free M0 or dedicated cluster on MongoDB Atlas.
-2. Add your application server IP (or `0.0.0.0/0` for Render dynamic IPs) under Network Access.
-3. Create a database user with `readWrite` role and copy the SRV connection string into `MONGODB_URI`.
-4. On boot, `server/db/store.ts` automatically connects via Mongoose and seeds initial Sindhi heritage categories, products, coupons (`SINDH10`, `HERITAGE250`), and store settings if empty.
+*(Optional root convenience script: `npm run dev` from the repository root launches both `backend` on `:5000` and `frontend` simultaneously using `concurrently`.)*
 
-## Render Deployment & Custom Domain
-1. Push repository to GitHub.
-2. Create a **Web Service** on Render:
-   - Build Command: `npm install && npm run build`
-   - Start Command: `npm run start`
-   - Environment: `NODE_ENV=production`, `PORT=3000`, `MONGODB_URI=...`, `APP_URL=https://rilli.com`
-3. In Hostinger / domain DNS, point your `A` record / `CNAME` to Render's target and enable automatic HTTPS certificates in Render.
+---
 
-## Payment Gateway Activation
-- **Cash on Delivery** works immediately with zero external accounts.
-- **Manual Bank Transfer** displays your configured Meezan/bank IBAN from Admin Settings and holds orders in `Awaiting Verification` until approved by an admin.
-- **Online Gateway (Safepay / PayFast)**: Set `SAFEPAY_API_KEY`, `SAFEPAY_SECRET_KEY`, `SAFEPAY_WEBHOOK_SECRET` (or `PAYFAST_*`) in environment variables and configure your merchant webhook URL to `https://yourdomain.com/api/payments/webhook`.
+## REST API Endpoints (`/api/*`)
 
-## Testing Checklist
-- Register & login as a customer (`/register`, `/login`), or claim the first-run admin account at `/login`.
-- Search, filter by category/price/stock, and sort products on `/shop`.
-- Select product variants (e.g. 250g / 500g / 1kg) and verify variant stock on `/product/:slug`.
-- Add items to bag, test coupon `SINDH10`, checkout via COD, Bank Transfer, or Safepay Sandbox.
-- Track any order via `/track-order` with Order Number + registered mobile number.
-- Manage products, categories, stock adjustments, orders, payments, coupons, and banners in `/admin`.
+| Route Prefix | Purpose |
+| :--- | :--- |
+| `/api/auth` | Registration, login, JWT session (`/me`), profile, password change/reset, first-run admin claim |
+| `/api/users` | Authenticated user profile & admin customer/user account management |
+| `/api/products` | Product catalog search, category/price/stock filtering, detail by slug, reviews, admin CRUD |
+| `/api/categories` | Category listing with live product counts, admin CRUD |
+| `/api/cart` | Guest (`X-Cart-Session`) & user shopping cart persistence and login cart merge |
+| `/api/orders` | Server-side pricing preview, idempotent order placement, stock deduction, guest/user tracking, admin workflow |
+| `/api/coupons` | Server-side coupon validation & admin coupon management |
+| `/api/addresses` | Customer saved Pakistani shipping addresses |
+| `/api/wishlist` | Customer wishlist backed by Mongoose `Wishlist` collection |
+| `/api/inventory` | Stock alerts, manual stock adjustments, and inventory audit logs |
+| `/api/payments` | Sandbox/gateway payment session creation, HMAC verification, webhooks, admin verification |
+| `/api/admin` | Dashboard analytics KPIs, date-range revenue trend, customer listing & status control |
+| `/api/uploads` | Multer image validation (JPG/PNG/WebP <= 2MB) with Cloudinary upload support |
+| `/api/settings` | Storefront configuration, delivery fees, bank details, banners, newsletter signup |
 
-## Known Limitations
-- Live online card/wallet payments require merchant onboarding and live keys from Safepay or PayFast; without keys, the gateway operates strictly in Sandbox Mode.
-- Courier shipments use manual tracking number assignment (TCS/Leopards/Trax) without automated courier API booking.
-- When `SMTP_*` variables are unset, email notifications are logged on the server instead of dispatching external emails.
+---
+
+## Admin Access & Security
+
+- Passwords are hashed with `bcryptjs`; JWT tokens are verified server-side and held strictly in React/JS memory on the client (never `localStorage`).
+- **Admin Setup**: Either set `ADMIN_PASSCODE` in `backend/.env` (sign in with `admin@rilli.com` and your passcode), or leave `ADMIN_PASSCODE` empty and claim the primary store administrator account once via the **First-Run Admin Setup** card on `/login`.
+- Order totals, coupon discounts, delivery fees, and inventory deductions are calculated strictly on the backend.
+
+---
+
+## Production Deployment (Render + MongoDB Atlas)
+
+### Backend Web Service (Render)
+- **Root Directory**: `backend`
+- **Build Command**: `npm install && npm run build`
+- **Start Command**: `npm start`
+- **Environment Variables**: `NODE_ENV=production`, `PORT=5000`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL=https://rilli.com`, `ALLOWED_ORIGINS=https://rilli.com,https://www.rilli.com`, `CLOUDINARY_*`, `SMTP_*`, `SAFEPAY_*` / `PAYFAST_*`
+
+### Frontend Static Site (Render)
+- **Root Directory**: `frontend`
+- **Build Command**: `npm install && npm run build`
+- **Publish Directory**: `dist`
+- **Environment Variable**: `VITE_API_URL=https://api.rilli.com/api`
+- Add SPA rewrite rule on Render (`/*` -> `/index.html`).
