@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Rilli.com — Sindhi Heritage Store REST API Backend (Express + TypeScript + MongoDB Mongoose)",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "nodemon --watch src --ext ts --exec tsx src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
     "lint": "tsc --noEmit"
@@ -32,7 +32,8 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^22.14.0",
     "@types/nodemailer": "^8.0.2",
-    "tsx": "^4.21.0",
+    "nodemon": "^3.1.14",
+    "tsx": "^4.23.15",
     "typescript": "^5.8.2"
   }
 }
