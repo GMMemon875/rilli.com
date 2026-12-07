@@ -20,6 +20,10 @@ import uploadsRouter from "./routes/uploads.js";
 import usersRouter from "./routes/users.js";
 import wishlistRouter from "./routes/wishlist.js";
 
+const helmetMiddleware = helmet as unknown as (
+  options?: Record<string, unknown>,
+) => express.RequestHandler;
+
 async function bootstrap() {
   const dbConnected = await connectDatabase();
 
@@ -27,7 +31,7 @@ async function bootstrap() {
   app.set("trust proxy", 1);
 
   app.use(
-    helmet({
+    helmetMiddleware({
       contentSecurityPolicy: false,
       crossOriginResourcePolicy: { policy: "cross-origin" },
     }),
