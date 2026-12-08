@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import { isDbConnected } from '../config/db.js';
 import { env } from '../config/env.js';
 import { UserModel } from '../models/index.js';
 import type { UserRole } from '../types/domain.js';
@@ -35,7 +36,7 @@ export async function optionalAuth(req: AuthenticatedRequest, _res: Response, ne
       const token = header.slice(7).trim();
       const decoded = verifyAuthToken(token);
       if (decoded) {
-        if (decoded.userId !== 'env-admin' && mongoose.connection.readyState === 1 && mongoose.isValidObjectId(decoded.userId)) {
+        if (decoded.userId !== 'env-admin' && isDbConnected() && mongoose.isValidObjectId(decoded.userId)) {
           const user = await UserModel.findById(decoded.userId);
           if (user && user.status === 'active') {
             req.user = { userId: String(user._id), email: user.email, role: user.role, name: user.name };
@@ -63,6 +64,12 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
       return res.status(401).json({ error: 'Invalid or expired session token' });
     }
     if (decoded.userId !== 'env-admin') {
+      if (!isDbConnected()) {
+        return res.status(503).json({
+          error: 'MongoDB Atlas is not connected. Configure MONGODB_URI and try again.',
+          code: 'DB_UNAVAILABLE',
+        });
+      }
       if (!mongoose.isValidObjectId(decoded.userId)) {
         return res.status(401).json({ error: 'Invalid account identifier' });
       }

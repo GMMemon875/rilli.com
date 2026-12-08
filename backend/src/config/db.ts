@@ -440,24 +440,82 @@ export async function seedDatabaseIfEmpty(): Promise<void> {
   ]);
 }
 
+interface MongooseCache {
+  conn: typeof mongoose | null;
+  promise: Promise<typeof mongoose> | null;
+  seedPromise: Promise<void> | null;
+  seeded: boolean;
+  warnedMissingUri: boolean;
+}
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __rilliMongooseCache: MongooseCache | undefined;
+}
+
+const cache: MongooseCache = globalThis.__rilliMongooseCache ?? {
+  conn: null,
+  promise: null,
+  seedPromise: null,
+  seeded: false,
+  warnedMissingUri: false,
+};
+
+globalThis.__rilliMongooseCache = cache;
+
+async function ensureSeededOnce(): Promise<void> {
+  if (cache.seeded) return;
+  if (!cache.seedPromise) {
+    cache.seedPromise = seedDatabaseIfEmpty()
+      .then(() => {
+        cache.seeded = true;
+      })
+      .catch((err) => {
+        cache.seedPromise = null;
+        console.error('Database seeding check failed:', err instanceof Error ? err.message : err);
+      });
+  }
+  await cache.seedPromise;
+}
+
 export async function connectDatabase(): Promise<boolean> {
   mongoose.set('sanitizeFilter', true);
 
   if (!env.mongodbUri) {
-    console.warn('MONGODB_URI is not configured. Set MONGODB_URI in backend/.env to connect MongoDB Atlas.');
+    if (!cache.warnedMissingUri) {
+      cache.warnedMissingUri = true;
+      console.warn('MONGODB_URI is not configured. Set MONGODB_URI in environment variables to connect MongoDB Atlas.');
+    }
     return false;
   }
 
+  if (isDbConnected()) {
+    cache.conn = mongoose;
+    await ensureSeededOnce();
+    return true;
+  }
+
   try {
-    await mongoose.connect(env.mongodbUri, { serverSelectionTimeoutMS: 6000 });
-    await seedDatabaseIfEmpty();
-    console.log('Connected to MongoDB Atlas via Mongoose ODM');
+    if (!cache.promise) {
+      cache.promise = mongoose.connect(env.mongodbUri, {
+        serverSelectionTimeoutMS: 5000,
+        connectTimeoutMS: 5000,
+        maxPoolSize: 10,
+      });
+    }
+
+    cache.conn = await cache.promise;
+    if (!isDbConnected()) {
+      cache.promise = null;
+      return false;
+    }
+
+    await ensureSeededOnce();
     return true;
   } catch (err) {
-    console.error('MongoDB Atlas connection failed:', err);
-    if (env.nodeEnv === 'production') {
-      process.exit(1);
-    }
+    cache.promise = null;
+    cache.conn = null;
+    console.error('MongoDB Atlas connection failed:', err instanceof Error ? err.message : err);
     return false;
   }
 }

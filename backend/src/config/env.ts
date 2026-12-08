@@ -8,10 +8,10 @@ const runtimeWebhookFallback = crypto.randomBytes(24).toString('hex');
 
 const rawAllowed = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
-  .map((o) => o.trim())
+  .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
-const clientUrl = process.env.CLIENT_URL?.trim() || 'http://localhost:5173';
+const clientUrl = (process.env.CLIENT_URL?.trim() || 'http://localhost:5173').replace(/\/+$/, '');
 
 export const env = {
   port: Number(process.env.PORT || 5000),
