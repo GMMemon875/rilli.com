@@ -30,6 +30,7 @@ interface StoreContextValue {
   register: (name: string, email: string, phone: string, password: string) => Promise<User>;
   claimAdmin: (name: string, email: string, phone: string, password: string) => Promise<User>;
   logout: () => void;
+  clearSession: () => void;
   refreshUser: () => Promise<void>;
   refreshCart: () => Promise<void>;
   refreshStoreData: () => Promise<void>;
@@ -64,10 +65,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const normalizeCart = (data?: Partial<CartData> | null): CartData => ({
+    items: Array.isArray(data?.items) ? data.items : [],
+    itemCount: typeof data?.itemCount === 'number' ? data.itemCount : 0,
+    subtotal: typeof data?.subtotal === 'number' ? data.subtotal : 0,
+  });
+
   const refreshCart = useCallback(async () => {
     try {
       const data = await api.get<CartData>('/api/cart');
-      setCart(data);
+      setCart(normalizeCart(data));
     } catch {
       // Ignore transient cart errors
     }
@@ -76,12 +83,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const refreshStoreData = useCallback(async () => {
     try {
       const [catRes, setRes] = await Promise.all([
-        api.get<{ categories: Category[] }>('/api/categories'),
-        api.get<{ settings: StoreSettings; integrations: StoreContextValue['integrations'] }>('/api/settings'),
+        api.get<{ categories?: Category[] }>('/api/categories'),
+        api.get<{ settings?: StoreSettings; integrations?: StoreContextValue['integrations'] }>('/api/settings'),
       ]);
-      setCategories(catRes.categories);
-      setSettings(setRes.settings);
-      setIntegrations(setRes.integrations);
+      setCategories(Array.isArray(catRes?.categories) ? catRes.categories : []);
+      setSettings(setRes?.settings ?? null);
+      setIntegrations(setRes?.integrations ?? null);
     } catch {
       // Silent fallback
     }
@@ -91,7 +98,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await api.get<{ user: User }>('/api/auth/me');
       setUser(res.user);
-      setWishlistIds(res.user.wishlist || []);
+      setWishlistIds(Array.isArray(res.user?.wishlist) ? res.user.wishlist : []);
     } catch {
       setUser(null);
       setWishlistIds([]);
@@ -106,12 +113,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const handleAuthSuccess = async (token: string, loggedUser: User) => {
     setAuthToken(token);
     setUser(loggedUser);
-    setWishlistIds(loggedUser.wishlist || []);
+    setWishlistIds(Array.isArray(loggedUser.wishlist) ? loggedUser.wishlist : []);
     try {
       const merged = await api.post<CartData>('/api/cart/merge', {
         guestSessionId: getGuestSessionId(),
       });
-      setCart(merged);
+      setCart(normalizeCart(merged));
     } catch {
       await refreshCart();
     }
@@ -158,29 +165,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const logout = () => {
+  const clearSession = () => {
     setAuthToken(null);
     setUser(null);
     setWishlistIds([]);
     refreshCart();
+  };
+
+  const logout = () => {
+    clearSession();
     notify('You have been signed out.', 'info');
   };
 
   const addToCart = async (productId: string, variantId: string | null, quantity = 1, openDrawer = true) => {
     const data = await api.post<CartData>('/api/cart/items', { productId, variantId, quantity });
-    setCart(data);
+    setCart(normalizeCart(data));
     notify('Added to your shopping bag', 'success');
     if (openDrawer) setCartDrawerOpen(true);
   };
 
   const updateCartQty = async (productId: string, variantId: string | null, quantity: number) => {
     const data = await api.patch<CartData>('/api/cart/items', { productId, variantId, quantity });
-    setCart(data);
+    setCart(normalizeCart(data));
   };
 
   const clearCart = async () => {
     const data = await api.delete<CartData>('/api/cart/items');
-    setCart(data);
+    setCart(normalizeCart(data));
   };
 
   const toggleWishlist = async (productId: string) => {
@@ -188,8 +199,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       notify('Please sign in to save items to your wishlist', 'info');
       return;
     }
-    const res = await api.post<{ wishlist: string[]; added: boolean }>('/api/wishlist/toggle', { productId });
-    setWishlistIds(res.wishlist);
+    const res = await api.post<{ wishlist?: string[]; added: boolean }>('/api/wishlist/toggle', { productId });
+    setWishlistIds(Array.isArray(res?.wishlist) ? res.wishlist : []);
     notify(res.added ? 'Saved to wishlist' : 'Removed from wishlist', 'success');
   };
 
@@ -212,6 +223,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         register,
         claimAdmin,
         logout,
+        clearSession,
         refreshUser,
         refreshCart,
         refreshStoreData,

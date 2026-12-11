@@ -30,11 +30,12 @@ export function HomePage() {
     document.title = 'Rilli.com — Sindhi Heritage Store | Discover the Rich Culture of Sindh';
     (async () => {
       try {
-        const res = await api.get<{ items: Product[] }>('/api/products?limit=24');
-        setProducts(res.items);
-        if (res.items[0]) {
-          const detail = await api.get<{ reviews: Review[] }>(`/api/products/${res.items[0].slug}`);
-          setReviews(detail.reviews.slice(0, 3));
+        const res = await api.get<{ items?: Product[] }>('/api/products?limit=24');
+        const items = Array.isArray(res?.items) ? res.items : [];
+        setProducts(items);
+        if (items[0]?.slug) {
+          const detail = await api.get<{ reviews?: Review[] }>(`/api/products/${items[0].slug}`);
+          setReviews(Array.isArray(detail?.reviews) ? detail.reviews.slice(0, 3) : []);
         }
       } catch {
         // Handled cleanly
@@ -44,7 +45,9 @@ export function HomePage() {
     })();
   }, []);
 
-  const activeBanners = settings?.banners?.filter((b) => b.isActive) || [];
+  const safeProducts = Array.isArray(products) ? products : [];
+  const safeCategories = Array.isArray(categories) ? categories : [];
+  const activeBanners = Array.isArray(settings?.banners) ? settings.banners.filter((b) => b.isActive) : [];
   const defaultSlides = [
     {
       id: 'hero_1',
@@ -68,7 +71,7 @@ export function HomePage() {
   const slides = activeBanners.length > 0 ? activeBanners : defaultSlides;
   const currentSlide = slides[heroIdx % slides.length];
 
-  const filteredShowcase = products.filter((p) => {
+  const filteredShowcase = safeProducts.filter((p) => {
     if (activeTab === 'featured') return p.isFeatured;
     if (activeTab === 'bestsellers') return p.isBestSeller;
     if (activeTab === 'new') return p.isNewArrival;
@@ -180,7 +183,7 @@ export function HomePage() {
         <OrnateHeading title="Shop by Categories" />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {categories.map((cat) => (
+          {safeCategories.map((cat) => (
             <Link
               key={cat.id}
               to={`/shop?category=${cat.slug}`}
@@ -241,7 +244,7 @@ export function HomePage() {
 
         {loading ? (
           <SkeletonGrid count={5} />
-        ) : products.length === 0 ? (
+        ) : safeProducts.length === 0 ? (
           <div className="bg-white border border-[#EAD8C3] rounded-xl p-10 text-center space-y-2">
             <p className="font-display text-lg font-bold text-[#241B19]">Sindhi Heritage Catalog Loading</p>
             <p className="text-xs text-[#6E5A54]">
@@ -250,7 +253,7 @@ export function HomePage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            {(filteredShowcase.length > 0 ? filteredShowcase : products).slice(0, 5).map((product) => (
+            {(filteredShowcase.length > 0 ? filteredShowcase : safeProducts).slice(0, 5).map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>

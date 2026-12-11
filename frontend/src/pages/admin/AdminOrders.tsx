@@ -30,12 +30,16 @@ export function AdminOrders() {
   const [statusNote, setStatusNote] = useState('');
 
   const loadOrders = async () => {
-    const q = new URLSearchParams();
-    if (search.trim()) q.set('search', search.trim());
-    if (statusFilter !== 'all') q.set('status', statusFilter);
-    if (paymentFilter !== 'all') q.set('paymentMethod', paymentFilter);
-    const res = await api.get<{ orders: Order[] }>(`/api/orders?${q.toString()}`);
-    setOrders(res.orders);
+    try {
+      const q = new URLSearchParams();
+      if (search.trim()) q.set('search', search.trim());
+      if (statusFilter !== 'all') q.set('status', statusFilter);
+      if (paymentFilter !== 'all') q.set('paymentMethod', paymentFilter);
+      const res = await api.get<{ orders?: Order[] }>(`/api/orders?${q.toString()}`);
+      setOrders(Array.isArray(res?.orders) ? res.orders : []);
+    } catch {
+      setOrders([]);
+    }
   };
 
   useEffect(() => {

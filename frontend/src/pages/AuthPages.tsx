@@ -5,15 +5,20 @@ import { useStore } from '../context/StoreContext';
 import { api } from '../services/api';
 
 export function LoginPage() {
-  const { login, claimAdmin, authLoading, notify } = useStore();
+  const { user, login, clearSession, claimAdmin, authLoading, notify } = useStore();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
+  const [showAdminLoginForm, setShowAdminLoginForm] = useState(false);
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+
   const [adminStatus, setAdminStatus] = useState<{
     envConfigured: boolean;
     claimed: boolean;
+    dbConnected?: boolean;
   } | null>(null);
   const [showClaimForm, setShowClaimForm] = useState(false);
   const [claimName, setClaimName] = useState('Store Owner');
@@ -24,7 +29,7 @@ export function LoginPage() {
   useEffect(() => {
     document.title = 'Sign In | Rilli.com';
     api
-      .get<{ envConfigured: boolean; claimed: boolean }>('/api/auth/admin-status')
+      .get<{ envConfigured: boolean; claimed: boolean; dbConnected?: boolean }>('/api/auth/admin-status')
       .then((res) => setAdminStatus(res))
       .catch(() => {});
   }, []);
@@ -40,6 +45,22 @@ export function LoginPage() {
     }
   };
 
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const u = await login(adminEmail, adminPassword);
+      if (u.role !== 'admin') {
+        clearSession();
+        notify('This account does not have administrator privileges.', 'error');
+        return;
+      }
+      notify(`Welcome back, ${u.name}`, 'success');
+      navigate('/admin');
+    } catch (err: any) {
+      notify(err.message || 'Administrator sign in failed', 'error');
+    }
+  };
+
   const handleClaimAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -50,6 +71,13 @@ export function LoginPage() {
       notify(err.message || 'Could not claim admin account', 'error');
     }
   };
+
+  const canShowFirstRunClaim = Boolean(
+    adminStatus &&
+      adminStatus.dbConnected !== false &&
+      !adminStatus.envConfigured &&
+      !adminStatus.claimed
+  );
 
   return (
     <main className="max-w-md mx-auto px-4 py-14 space-y-6">
@@ -106,72 +134,140 @@ export function LoginPage() {
         </p>
       </div>
 
-      {/* First-Run Admin Claim Setup (only visible before an admin is claimed or ADMIN_PASSCODE is configured) */}
-      {adminStatus && !adminStatus.envConfigured && !adminStatus.claimed && (
-        <div className="bg-[#FFF7ED] border border-[#C99A45] rounded-2xl p-6 space-y-4">
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="w-5 h-5 text-[#800B18] shrink-0 mt-0.5" />
+      {/* Store Administrator Login (consistently visible across all devices and states; backed by strict server auth) */}
+      <div className="bg-[#FFF7ED] border border-[#C99A45] rounded-2xl p-6 space-y-4">
+        <div className="flex items-start gap-3">
+          <ShieldCheck className="w-5 h-5 text-[#800B18] shrink-0 mt-0.5" />
+          <div>
+            <h2 className="font-display text-lg font-bold text-[#241B19]">Store Administrator Login</h2>
+            <p className="text-xs text-[#5C4B46] mt-0.5">
+              Authorized store owners and administrators can sign in below to access the Rilli Admin Panel.
+            </p>
+          </div>
+        </div>
+
+        {user?.role === 'admin' ? (
+          <Link
+            to="/admin"
+            className="block w-full text-center py-2.5 rounded-lg bg-[#570812] text-[#FFF7ED] text-xs font-semibold hover:bg-[#800B18] transition-colors"
+          >
+            Open Admin Dashboard
+          </Link>
+        ) : !showAdminLoginForm ? (
+          <button
+            type="button"
+            onClick={() => setShowAdminLoginForm(true)}
+            className="w-full py-2.5 rounded-lg border border-[#800B18] text-[#800B18] text-xs font-semibold hover:bg-[#800B18] hover:text-[#FFF7ED] transition-colors"
+          >
+            Admin Login
+          </button>
+        ) : (
+          <form onSubmit={handleAdminLogin} className="space-y-3">
             <div>
-              <h2 className="font-display text-lg font-bold text-[#241B19]">First-Run Admin Setup</h2>
+              <label className="block text-xs font-semibold text-[#5C4B46] mb-1">Admin Email or Username</label>
+              <input
+                type="text"
+                required
+                value={adminEmail}
+                onChange={(e) => setAdminEmail(e.target.value)}
+                placeholder="admin@rilli.com"
+                className="w-full px-3 py-2 rounded-lg border border-[#DCC7B1] text-sm bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B46] mb-1">Admin Password</label>
+              <input
+                type="password"
+                required
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full px-3 py-2 rounded-lg border border-[#DCC7B1] text-sm bg-white"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="flex-1 py-2.5 rounded-lg bg-[#570812] text-[#FFF7ED] text-xs font-semibold hover:bg-[#800B18] disabled:opacity-50"
+              >
+                {authLoading ? 'Verifying...' : 'Sign In as Admin'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAdminLoginForm(false)}
+                className="px-3 py-2.5 rounded-lg border border-[#DCC7B1] text-xs font-semibold text-[#5C4B46] bg-white hover:bg-[#F5E6D5]"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* First-Run Admin Claim Setup (only visible when DB is connected and no admin is claimed or configured via env) */}
+        {canShowFirstRunClaim && (
+          <div className="pt-4 border-t border-[#E6CFA7] space-y-3">
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#570812]">First-Run Admin Setup</h3>
               <p className="text-xs text-[#5C4B46] mt-0.5">
                 No store administrator has been claimed yet. Claim the primary admin account below (one-time setup).
               </p>
             </div>
-          </div>
 
-          {!showClaimForm ? (
-            <button
-              type="button"
-              onClick={() => setShowClaimForm(true)}
-              className="w-full py-2.5 rounded-lg border border-[#800B18] text-[#800B18] text-xs font-semibold hover:bg-[#800B18] hover:text-[#FFF7ED] transition-colors"
-            >
-              Claim Store Administrator Account
-            </button>
-          ) : (
-            <form onSubmit={handleClaimAdmin} className="space-y-3">
-              <input
-                type="text"
-                required
-                value={claimName}
-                onChange={(e) => setClaimName(e.target.value)}
-                placeholder="Administrator Full Name"
-                className="w-full px-3 py-2 rounded-lg border border-[#DCC7B1] text-sm bg-white"
-              />
-              <input
-                type="email"
-                required
-                value={claimEmail}
-                onChange={(e) => setClaimEmail(e.target.value)}
-                placeholder="Admin Email Address"
-                className="w-full px-3 py-2 rounded-lg border border-[#DCC7B1] text-sm bg-white"
-              />
-              <input
-                type="tel"
-                value={claimPhone}
-                onChange={(e) => setClaimPhone(e.target.value)}
-                placeholder="Mobile Number"
-                className="w-full px-3 py-2 rounded-lg border border-[#DCC7B1] text-sm bg-white"
-              />
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={claimPassword}
-                onChange={(e) => setClaimPassword(e.target.value)}
-                placeholder="Choose Strong Admin Password (8+ chars)"
-                className="w-full px-3 py-2 rounded-lg border border-[#DCC7B1] text-sm bg-white"
-              />
+            {!showClaimForm ? (
               <button
-                type="submit"
-                disabled={authLoading}
-                className="w-full py-2.5 rounded-lg bg-[#570812] text-[#FFF7ED] text-xs font-semibold hover:bg-[#800B18]"
+                type="button"
+                onClick={() => setShowClaimForm(true)}
+                className="w-full py-2.5 rounded-lg border border-[#570812] text-[#570812] text-xs font-semibold hover:bg-[#570812] hover:text-[#FFF7ED] transition-colors"
               >
-                Create & Lock Admin Account
+                Claim Store Administrator Account
               </button>
-            </form>
-          )}
-        </div>
-      )}
+            ) : (
+              <form onSubmit={handleClaimAdmin} className="space-y-3">
+                <input
+                  type="text"
+                  required
+                  value={claimName}
+                  onChange={(e) => setClaimName(e.target.value)}
+                  placeholder="Administrator Full Name"
+                  className="w-full px-3 py-2 rounded-lg border border-[#DCC7B1] text-sm bg-white"
+                />
+                <input
+                  type="email"
+                  required
+                  value={claimEmail}
+                  onChange={(e) => setClaimEmail(e.target.value)}
+                  placeholder="Admin Email Address"
+                  className="w-full px-3 py-2 rounded-lg border border-[#DCC7B1] text-sm bg-white"
+                />
+                <input
+                  type="tel"
+                  value={claimPhone}
+                  onChange={(e) => setClaimPhone(e.target.value)}
+                  placeholder="Mobile Number"
+                  className="w-full px-3 py-2 rounded-lg border border-[#DCC7B1] text-sm bg-white"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={claimPassword}
+                  onChange={(e) => setClaimPassword(e.target.value)}
+                  placeholder="Choose Strong Admin Password (8+ chars)"
+                  className="w-full px-3 py-2 rounded-lg border border-[#DCC7B1] text-sm bg-white"
+                />
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="w-full py-2.5 rounded-lg bg-[#570812] text-[#FFF7ED] text-xs font-semibold hover:bg-[#800B18] disabled:opacity-50"
+                >
+                  Create & Lock Admin Account
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
     </main>
   );
 }

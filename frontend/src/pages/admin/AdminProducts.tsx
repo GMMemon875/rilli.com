@@ -36,11 +36,13 @@ export function AdminProducts() {
     setLoading(true);
     try {
       const [prodRes, catRes] = await Promise.all([
-        api.get<{ items: Product[] }>('/api/products?includeUnpublished=true&limit=50'),
-        api.get<{ categories: Category[] }>('/api/categories?includeInactive=true'),
+        api.get<{ items?: Product[] }>('/api/products?includeUnpublished=true&limit=50'),
+        api.get<{ categories?: Category[] }>('/api/categories?includeInactive=true'),
       ]);
-      setProducts(prodRes.items);
-      setCategories(catRes.categories);
+      setProducts(Array.isArray(prodRes?.items) ? prodRes.items : []);
+      setCategories(Array.isArray(catRes?.categories) ? catRes.categories : []);
+    } catch {
+      // Handled gracefully
     } finally {
       setLoading(false);
     }

@@ -37,9 +37,9 @@ export function AccountPage() {
     if (!user) return;
     setProfileName(user.name);
     setProfilePhone(user.phone);
-    api.get<{ orders: Order[] }>('/api/orders/my').then((r) => setOrders(r.orders)).catch(() => {});
-    api.get<{ addresses: Address[] }>('/api/addresses').then((r) => setAddresses(r.addresses)).catch(() => {});
-    api.get<{ items: Product[] }>('/api/wishlist').then((r) => setWishlistItems(r.items)).catch(() => {});
+    api.get<{ orders?: Order[] }>('/api/orders/my').then((r) => setOrders(Array.isArray(r?.orders) ? r.orders : [])).catch(() => {});
+    api.get<{ addresses?: Address[] }>('/api/addresses').then((r) => setAddresses(Array.isArray(r?.addresses) ? r.addresses : [])).catch(() => {});
+    api.get<{ items?: Product[] }>('/api/wishlist').then((r) => setWishlistItems(Array.isArray(r?.items) ? r.items : [])).catch(() => {});
   }, [user]);
 
   if (!user) return <Navigate to="/login" replace />;

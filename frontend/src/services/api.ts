@@ -15,11 +15,22 @@ export function getGuestSessionId(): string {
   return guestCartSessionId;
 }
 
-export const API_BASE_URL =
-  import.meta.env.VITE_API_URL?.trim() ||
-  (typeof window !== 'undefined' && window.location.port === '3000'
-    ? '/api'
-    : 'http://localhost:5000/api');
+function resolveApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '');
+  if (typeof window !== 'undefined') {
+    const browserHost = window.location.hostname;
+    const isBrowserLocal = browserHost === 'localhost' || browserHost === '127.0.0.1';
+    const isConfiguredLocal =
+      Boolean(configured) && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(configured!);
+
+    if (import.meta.env.DEV && isConfiguredLocal && !isBrowserLocal) {
+      return '/api';
+    }
+  }
+  return configured || '/api';
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 function normalizePath(path: string): string {
   if (path.startsWith('/api/')) return path.slice(4);
@@ -54,11 +65,18 @@ function extractError(err: unknown): Error {
   return new Error('Network request failed');
 }
 
+function ensureJsonObject<T>(data: T): T {
+  if (data === null || typeof data !== 'object') {
+    throw new Error('Unexpected non-JSON response received from API');
+  }
+  return data;
+}
+
 export const api = {
   get: async <T>(path: string): Promise<T> => {
     try {
       const res = await httpClient.get<T>(normalizePath(path));
-      return res.data;
+      return ensureJsonObject(res.data);
     } catch (err) {
       throw extractError(err);
     }
@@ -66,7 +84,7 @@ export const api = {
   post: async <T>(path: string, body?: unknown): Promise<T> => {
     try {
       const res = await httpClient.post<T>(normalizePath(path), body ?? {});
-      return res.data;
+      return ensureJsonObject(res.data);
     } catch (err) {
       throw extractError(err);
     }
@@ -74,7 +92,7 @@ export const api = {
   put: async <T>(path: string, body?: unknown): Promise<T> => {
     try {
       const res = await httpClient.put<T>(normalizePath(path), body ?? {});
-      return res.data;
+      return ensureJsonObject(res.data);
     } catch (err) {
       throw extractError(err);
     }
@@ -82,7 +100,7 @@ export const api = {
   patch: async <T>(path: string, body?: unknown): Promise<T> => {
     try {
       const res = await httpClient.patch<T>(normalizePath(path), body ?? {});
-      return res.data;
+      return ensureJsonObject(res.data);
     } catch (err) {
       throw extractError(err);
     }
@@ -90,7 +108,7 @@ export const api = {
   delete: async <T>(path: string): Promise<T> => {
     try {
       const res = await httpClient.delete<T>(normalizePath(path));
-      return res.data;
+      return ensureJsonObject(res.data);
     } catch (err) {
       throw extractError(err);
     }

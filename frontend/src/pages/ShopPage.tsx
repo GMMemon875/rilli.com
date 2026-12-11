@@ -55,14 +55,14 @@ export function ShopPage() {
         params.set('limit', '9');
 
         const res = await api.get<{
-          items: Product[];
-          pagination: { total: number; totalPages: number };
+          items?: Product[];
+          pagination?: { total?: number; totalPages?: number };
         }>(`/api/products?${params.toString()}`);
 
         if (!controller.signal.aborted) {
-          setProducts(res.items);
-          setTotal(res.pagination.total);
-          setTotalPages(res.pagination.totalPages);
+          setProducts(Array.isArray(res?.items) ? res.items : []);
+          setTotal(res?.pagination?.total ?? 0);
+          setTotalPages(Math.max(1, res?.pagination?.totalPages ?? 1));
         }
       } catch {
         // Handled cleanly

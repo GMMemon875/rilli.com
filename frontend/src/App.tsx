@@ -1,4 +1,4 @@
-import { BrowserRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router-dom';
 import { CartDrawer } from './components/CartDrawer';
 import { ToastContainer } from './components/CommonUI';
 import { Footer } from './components/Footer';
@@ -37,6 +37,34 @@ function StorefrontLayout() {
   );
 }
 
+function NotFoundPage() {
+  return (
+    <main className="max-w-xl mx-auto px-4 py-20 text-center space-y-5">
+      <p className="text-xs font-semibold uppercase tracking-widest text-[#800B18]">404 · Page Not Found</p>
+      <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#241B19]">
+        We couldn’t find that page
+      </h1>
+      <p className="text-sm text-[#5C4B46]">
+        The page you’re looking for may have moved or is no longer available. Explore our handcrafted Sindhi heritage collection below.
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <Link
+          to="/"
+          className="px-5 py-2.5 rounded-lg bg-[#800B18] text-[#FFF7ED] text-sm font-semibold hover:bg-[#570812] transition-colors"
+        >
+          Back to Home
+        </Link>
+        <Link
+          to="/shop"
+          className="px-5 py-2.5 rounded-lg border border-[#800B18] text-[#800B18] text-sm font-semibold hover:bg-[#FFF7ED] transition-colors"
+        >
+          Browse Products
+        </Link>
+      </div>
+    </main>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -55,6 +83,7 @@ export default function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/account" element={<AccountPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
 
           <Route path="/admin" element={<AdminLayout />}>

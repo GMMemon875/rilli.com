@@ -21,8 +21,12 @@ export function AdminCoupons() {
   );
 
   const load = async () => {
-    const res = await api.get<{ coupons: Coupon[] }>('/api/coupons');
-    setCoupons(res.coupons);
+    try {
+      const res = await api.get<{ coupons?: Coupon[] }>('/api/coupons');
+      setCoupons(Array.isArray(res?.coupons) ? res.coupons : []);
+    } catch {
+      setCoupons([]);
+    }
   };
 
   useEffect(() => {

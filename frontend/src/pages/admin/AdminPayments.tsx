@@ -9,8 +9,12 @@ export function AdminPayments() {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
 
   const load = async () => {
-    const res = await api.get<{ payments: PaymentRecord[] }>('/api/payments');
-    setPayments(res.payments);
+    try {
+      const res = await api.get<{ payments?: PaymentRecord[] }>('/api/payments');
+      setPayments(Array.isArray(res?.payments) ? res.payments : []);
+    } catch {
+      setPayments([]);
+    }
   };
 
   useEffect(() => {

@@ -21,9 +21,13 @@ export function AdminCustomers() {
   const [search, setSearch] = useState('');
 
   const load = async () => {
-    const q = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
-    const res = await api.get<{ customers: AdminCustomer[] }>(`/api/admin/customers${q}`);
-    setCustomers(res.customers);
+    try {
+      const q = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+      const res = await api.get<{ customers?: AdminCustomer[] }>(`/api/admin/customers${q}`);
+      setCustomers(Array.isArray(res?.customers) ? res.customers : []);
+    } catch {
+      setCustomers([]);
+    }
   };
 
   useEffect(() => {

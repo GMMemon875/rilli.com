@@ -16,8 +16,12 @@ export function AdminCategories() {
   const [isActive, setIsActive] = useState(true);
 
   const load = async () => {
-    const res = await api.get<{ categories: Category[] }>('/api/categories?includeInactive=true');
-    setCategories(res.categories);
+    try {
+      const res = await api.get<{ categories?: Category[] }>('/api/categories?includeInactive=true');
+      setCategories(Array.isArray(res?.categories) ? res.categories : []);
+    } catch {
+      setCategories([]);
+    }
   };
 
   useEffect(() => {
