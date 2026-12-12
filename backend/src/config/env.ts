@@ -3,6 +3,11 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+function cleanEnvString(value?: string): string {
+  const trimmed = value?.trim() || '';
+  return trimmed.replace(/^(['"])(.*)\1$/, '$2').trim();
+}
+
 const runtimeJwtFallback = crypto.randomBytes(32).toString('hex');
 const runtimeWebhookFallback = crypto.randomBytes(24).toString('hex');
 
@@ -22,9 +27,9 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET?.trim() || runtimeJwtFallback,
   adminPasscode: process.env.ADMIN_PASSCODE?.trim() || '',
   cloudinary: {
-    cloudName: process.env.CLOUDINARY_CLOUD_NAME?.trim() || '',
-    apiKey: process.env.CLOUDINARY_API_KEY?.trim() || '',
-    apiSecret: process.env.CLOUDINARY_API_SECRET?.trim() || '',
+    cloudName: cleanEnvString(process.env.CLOUDINARY_CLOUD_NAME),
+    apiKey: cleanEnvString(process.env.CLOUDINARY_API_KEY),
+    apiSecret: cleanEnvString(process.env.CLOUDINARY_API_SECRET),
   },
   payment: {
     provider: process.env.PAYMENT_PROVIDER?.trim() || 'sandbox',
